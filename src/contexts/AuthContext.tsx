@@ -39,6 +39,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push('/login');
   };
 
+  // Listen for storage changes to sync across tabs
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const currentUser = auth.getCurrentUser();
+      setUser(currentUser);
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { auth } from '@/lib/auth';
+import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,17 +10,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export default function LoginPage() {
   const router = useRouter();
+  const { login, user } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const user = auth.login(username, password);
-    
+  // Redirect if already logged in
+  useEffect(() => {
     if (user) {
       router.push(user.role === 'admin' ? '/admin' : '/dashboard');
-    } else {
+    }
+  }, [user, router]);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const success = login(username, password);
+    
+    if (!success) {
       setError('Invalid credentials. Try: admin/password or user/password');
     }
   };

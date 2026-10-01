@@ -3,21 +3,24 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { dataManager } from '@/lib/data';
-import { KPIData } from '@/types';
+import { dbDataManager } from '@/lib/dbData';
+import { hrDataManager } from '@/lib/hrData';
+import { KPIData, HREmployee } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Trash2, LogOut, BarChart3 } from 'lucide-react';
+import { Plus, Trash2, LogOut, BarChart3, RefreshCw, Users } from 'lucide-react';
 
 export default function AdminPage() {
   const { user, isAdmin, logout } = useAuth();
   const router = useRouter();
   const [kpiData, setKpiData] = useState<KPIData[]>([]);
   const [categories, setCategories] = useState<{ name: string; color: string }[]>([]);
+  const [hrEmployees, setHrEmployees] = useState<HREmployee[]>([]);
+  const [loadingHR, setLoadingHR] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -35,12 +38,65 @@ export default function AdminPage() {
     loadData();
   }, [isAdmin, router]);
 
-  const loadData = () => {
-    setKpiData(dataManager.getKPIData());
-    setCategories(dataManager.getCategories());
+  const loadData = async () => {
+    try {
+      const response = await fetch('/api/kpi');
+      const data = await response.json();
+      setKpiData(data);
+      setCategories(dbDataManager.getCategories());
+    } catch (error) {
+      console.error('Error loading KPI data:', error);
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const loadHRData = async () => {
+    setLoadingHR(true);
+    try {
+      const employees = await hrDataManager.loadHRData();
+      setHrEmployees(employees);
+      
+      // Insert employees into database
+      dbDataManager.clearHREmployees();
+      employees.forEach(emp => {
+        dbDataManager.insertHREmployee(emp);
+      });
+      
+      setLoadingHR(false);
+      alert(`Loaded ${employees.length} employees from HR dataset and inserted into database`);
+    } catch (error) {
+      console.error('Error loading HR data:', error);
+      setLoadingHR(false);
+      alert('Error loading HR data. Please ensure hr-data.json is in the public folder.');
+    }
+  };
+
+  const generateKPIsFromHR = async () => {
+    if (hrEmployees.length === 0) {
+      alert('Please load HR data first');
+      return;
+    }
+
+    const hrKPIs = hrDataManager.transformToKPIs(hrEmployees);
+    
+    try {
+      await fetch('/api/kpi/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kpis: hrKPIs,
+          employees: hrEmployees,
+        }),
+      });
+
+      loadData();
+      alert(`Generated ${hrKPIs.length} KPIs from HR data and inserted ${hrEmployees.length} employees`);
+    } catch (error) {
+      console.error('Error generating KPIs:', error);
+      alert('Failed to generate KPIs');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!formData.title || !formData.value || !formData.target || !formData.category) {
@@ -48,23 +104,37 @@ export default function AdminPage() {
       return;
     }
 
-    dataManager.addKPI({
-      title: formData.title,
-      value: parseFloat(formData.value),
-      target: parseFloat(formData.target),
-      category: formData.category,
-      date: new Date().toISOString().split('T')[0],
-      createdBy: user?.id || 'unknown',
-    });
+    try {
+      await fetch('/api/kpi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: formData.title,
+          value: parseFloat(formData.value),
+          target: parseFloat(formData.target),
+          category: formData.category,
+          date: new Date().toISOString().split('T')[0],
+          createdBy: user?.id || 'unknown',
+        }),
+      });
 
-    setFormData({ title: '', value: '', target: '', category: '' });
-    loadData();
+      setFormData({ title: '', value: '', target: '', category: '' });
+      loadData();
+    } catch (error) {
+      console.error('Error adding KPI:', error);
+      alert('Failed to add KPI');
+    }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this KPI?')) {
-      dataManager.deleteKPI(id);
-      loadData();
+      try {
+        await fetch(`/api/kpi?id=${id}`, { method: 'DELETE' });
+        loadData();
+      } catch (error) {
+        console.error('Error deleting KPI:', error);
+        alert('Failed to delete KPI');
+      }
     }
   };
 
@@ -195,7 +265,46 @@ export default function AdminPage() {
                     {kpiData.reduce((sum, kpi) => sum + kpi.target, 0).toFixed(2)}
                   </span>
                 </div>
+                <div className="flex justify-between items-center p-4 bg-indigo-50 rounded-lg">
+                  <span className="text-sm font-medium text-gray-700">HR Employees Loaded</span>
+                  <span className="text-2xl font-bold text-indigo-600">{hrEmployees.length}</span>
+                </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* HR Data Controls */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                HR Data Integration
+              </CardTitle>
+              <CardDescription>Load HR dataset and generate KPIs automatically</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Button
+                onClick={loadHRData}
+                disabled={loadingHR}
+                className="w-full"
+                variant="outline"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${loadingHR ? 'animate-spin' : ''}`} />
+                {loadingHR ? 'Loading HR Data...' : 'Load HR Dataset'}
+              </Button>
+              <Button
+                onClick={generateKPIsFromHR}
+                disabled={hrEmployees.length === 0}
+                className="w-full"
+              >
+                <BarChart3 className="h-4 w-4 mr-2" />
+                Generate KPIs from HR Data
+              </Button>
+              <p className="text-xs text-gray-500 text-center">
+                {hrEmployees.length > 0 
+                  ? `${hrEmployees.length} employees loaded. Ready to generate KPIs.`
+                  : 'Load HR data first to generate KPIs automatically.'}
+              </p>
             </CardContent>
           </Card>
         </div>

@@ -3,13 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { dataManager } from '@/lib/data';
-import { KPIData } from '@/types';
+import { dbDataManager } from '@/lib/dbData';
+import { KPIData, HREmployee } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { LogOut, BarChart3, PieChart, TrendingUp } from 'lucide-react';
+import { LogOut, BarChart3, PieChart, TrendingUp, Users } from 'lucide-react';
 import {
   BarChart,
   Bar,
@@ -33,6 +33,8 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState<{ name: string; color: string }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [summary, setSummary] = useState<any[]>([]);
+  const [hrEmployees, setHrEmployees] = useState<HREmployee[]>([]);
+  const [departmentStats, setDepartmentStats] = useState<any[]>([]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -42,15 +44,64 @@ export default function DashboardPage() {
     loadData();
   }, [isAuthenticated, router]);
 
-  const loadData = () => {
-    const data = dataManager.getKPIData();
-    const cats = dataManager.getCategories();
-    const summaryData = dataManager.getKPISummary();
-    
-    setKpiData(data);
-    setCategories(cats);
-    setSummary(summaryData);
+  const loadData = async () => {
+    try {
+      const [kpiResponse, categoryResponse] = await Promise.all([
+        fetch('/api/kpi'),
+        fetch('/api/categories'),
+      ]);
+      
+      const data = await kpiResponse.json();
+      const cats = await categoryResponse.json();
+      
+      setKpiData(data);
+      setCategories(cats);
+      
+      // Calculate summary
+      const summaryData = cats.map((cat: any) => {
+        const categoryData = data.filter((kpi: KPIData) => kpi.category === cat.name);
+        const totalValue = categoryData.reduce((sum: number, kpi: KPIData) => sum + kpi.value, 0);
+        const totalTarget = categoryData.reduce((sum: number, kpi: KPIData) => sum + kpi.target, 0);
+        const achievement = totalTarget > 0 ? (totalValue / totalTarget) * 100 : 0;
+        
+        return {
+          category: cat.name,
+          color: cat.color,
+          totalValue,
+          totalTarget,
+          achievement,
+          count: categoryData.length,
+        };
+      });
+      
+      setSummary(summaryData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    }
   };
+
+  const loadHRData = async () => {
+    try {
+      const [employeesResponse, statsResponse] = await Promise.all([
+        fetch('/api/hr-employees'),
+        fetch('/api/department-stats'),
+      ]);
+      
+      const employees = await employeesResponse.json();
+      const stats = await statsResponse.json();
+      
+      setHrEmployees(employees);
+      setDepartmentStats(stats);
+    } catch (error) {
+      console.error('Error loading HR data:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadHRData();
+    }
+  }, [isAuthenticated]);
 
   const handleLogout = () => {
     logout();
@@ -109,7 +160,7 @@ export default function DashboardPage() {
 
       <main className="max-w-7xl mx-auto p-6">
         {/* Summary Cards */}
-        <div className="grid gap-4 md:grid-cols-4 mb-6">
+        <div className="grid gap-4 md:grid-cols-5 mb-6">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-gray-600">Total KPIs</CardTitle>
@@ -150,6 +201,17 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                HR Employees
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-indigo-600">{hrEmployees.length}</div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Category Filter */}
@@ -176,6 +238,7 @@ export default function DashboardPage() {
             <TabsTrigger value="bar">Bar Chart</TabsTrigger>
             <TabsTrigger value="pie">Pie Chart</TabsTrigger>
             <TabsTrigger value="trend">Trend</TabsTrigger>
+            <TabsTrigger value="hr">HR Analytics</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -330,6 +393,127 @@ export default function DashboardPage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="hr" className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Department Distribution
+                  </CardTitle>
+                  <CardDescription>Employee count by department</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {departmentStats.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={departmentStats}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="department" />
+                        <YAxis />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="totalEmployees" fill="#3b82f6" name="Employees" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className="text-center text-gray-500 py-8">No HR data available.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5" />
+                    Attrition Rate by Department
+                  </CardTitle>
+                  <CardDescription>Percentage of employees who left by department</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {departmentStats.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={departmentStats}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="department" />
+                        <YAxis />
+                        <Tooltip />
+                        <Legend />
+                        <Bar 
+                          dataKey="attritionRate" 
+                          fill="#ef4444" 
+                          name="Attrition Rate %"
+                          unit="%"
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className="text-center text-gray-500 py-8">No HR data available.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5" />
+                    Average Income by Department
+                  </CardTitle>
+                  <CardDescription>Monthly income comparison across departments</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {departmentStats.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={departmentStats}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="department" />
+                        <YAxis />
+                        <Tooltip />
+                        <Legend />
+                        <Bar 
+                          dataKey="avgIncome" 
+                          fill="#10b981" 
+                          name="Avg Monthly Income"
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className="text-center text-gray-500 py-8">No HR data available.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <PieChart className="h-5 w-5" />
+                    Job Satisfaction by Department
+                  </CardTitle>
+                  <CardDescription>Average satisfaction scores (1-4 scale)</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {departmentStats.length > 0 ? (
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart data={departmentStats}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="department" />
+                        <YAxis domain={[0, 4]} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar 
+                          dataKey="avgSatisfaction" 
+                          fill="#8b5cf6" 
+                          name="Avg Satisfaction"
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className="text-center text-gray-500 py-8">No HR data available.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
 
