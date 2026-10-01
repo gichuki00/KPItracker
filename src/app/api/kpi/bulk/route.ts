@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { dbDataManager } from '@/lib/dbData';
+import { getDatabase } from '@/lib/db-server';
 
 export async function POST(request: NextRequest) {
   try {
@@ -7,7 +8,7 @@ export async function POST(request: NextRequest) {
     const { kpis, employees } = body;
     
     // Clear existing KPI data
-    const db = (require('@/lib/db-server')).getDatabase();
+    const db = getDatabase();
     db.prepare('DELETE FROM kpi_data').run();
     
     // Add KPIs

@@ -3,9 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { dbDataManager } from '@/lib/dbData';
 import { hrDataManager } from '@/lib/hrData';
-import { KPIData, HREmployee } from '@/types';
+import { KPIData, HREmployee, KPICategory } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,7 +17,7 @@ export default function AdminPage() {
   const { user, isAdmin, logout } = useAuth();
   const router = useRouter();
   const [kpiData, setKpiData] = useState<KPIData[]>([]);
-  const [categories, setCategories] = useState<{ name: string; color: string }[]>([]);
+  const [categories, setCategories] = useState<KPICategory[]>([]);
   const [hrEmployees, setHrEmployees] = useState<HREmployee[]>([]);
   const [loadingHR, setLoadingHR] = useState(false);
   
@@ -40,10 +39,16 @@ export default function AdminPage() {
 
   const loadData = async () => {
     try {
-      const response = await fetch('/api/kpi');
-      const data = await response.json();
+      const [kpiResponse, categoryResponse] = await Promise.all([
+        fetch('/api/kpi'),
+        fetch('/api/categories'),
+      ]);
+      
+      const data = await kpiResponse.json();
+      const cats = await categoryResponse.json();
+      
       setKpiData(data);
-      setCategories(dbDataManager.getCategories());
+      setCategories(cats);
     } catch (error) {
       console.error('Error loading KPI data:', error);
     }
@@ -54,15 +59,8 @@ export default function AdminPage() {
     try {
       const employees = await hrDataManager.loadHRData();
       setHrEmployees(employees);
-      
-      // Insert employees into database
-      dbDataManager.clearHREmployees();
-      employees.forEach(emp => {
-        dbDataManager.insertHREmployee(emp);
-      });
-      
       setLoadingHR(false);
-      alert(`Loaded ${employees.length} employees from HR dataset and inserted into database`);
+      alert(`Loaded ${employees.length} employees from HR dataset`);
     } catch (error) {
       console.error('Error loading HR data:', error);
       setLoadingHR(false);
@@ -79,7 +77,7 @@ export default function AdminPage() {
     const hrKPIs = hrDataManager.transformToKPIs(hrEmployees);
     
     try {
-      await fetch('/api/kpi/bulk', {
+      const response = await fetch('/api/kpi/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -88,8 +86,12 @@ export default function AdminPage() {
         }),
       });
 
-      loadData();
-      alert(`Generated ${hrKPIs.length} KPIs from HR data and inserted ${hrEmployees.length} employees`);
+      if (response.ok) {
+        loadData();
+        alert(`Generated ${hrKPIs.length} KPIs from HR data and inserted ${hrEmployees.length} employees`);
+      } else {
+        throw new Error('Failed to generate KPIs');
+      }
     } catch (error) {
       console.error('Error generating KPIs:', error);
       alert('Failed to generate KPIs');
