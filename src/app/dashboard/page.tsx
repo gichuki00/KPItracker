@@ -216,7 +216,7 @@ export default function DashboardPage() {
 
         {/* Category Filter */}
         <div className="mb-6">
-          <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+          <Select value={selectedCategory} onValueChange={(value) => setSelectedCategory(value || 'all')}>
             <SelectTrigger className="w-[200px]">
               <SelectValue placeholder="Filter by category" />
             </SelectTrigger>
@@ -282,7 +282,7 @@ export default function DashboardPage() {
                         cx="50%"
                         cy="50%"
                         labelLine={false}
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
                         outerRadius={80}
                         fill="#8884d8"
                         dataKey="value"
@@ -345,7 +345,7 @@ export default function DashboardPage() {
                       cx="50%"
                       cy="50%"
                       labelLine={false}
-                      label={({ name, value, percent }) => `${name}: ${value.toFixed(0)} (${(percent * 100).toFixed(0)}%)`}
+                      label={({ name, value, percent }) => `${name}: ${value.toFixed(0)} (${((percent || 0) * 100).toFixed(0)}%)`}
                       outerRadius={120}
                       fill="#8884d8"
                       dataKey="value"
