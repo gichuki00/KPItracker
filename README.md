@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Office KPI Tracker
 
-## Getting Started
+Staged rebuild of the local KPI Tracker prototype into a multi-user office product.
 
-First, run the development server:
+## Phase 1
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Legacy prototype preserved in `kpi-local/`.
+- React, TypeScript and Vite application foundation in `src/`.
+- Firebase environment boundary in `src/lib/firebase.ts`.
+- Data architecture and role model in `docs/architecture.md`.
+- Firebase project/bootstrap instructions in `docs/firebase-setup.md`.
+
+## Run
+
+1. Run `npm install`.
+2. Copy `.env.example` to `.env.local` after the Firebase project is created.
+3. Run `npm run dev`.
+
+Firebase setup is being completed in Phase 2. Never commit `.env.local`.
+
+## Phase 3 status
+
+The new application now has an authenticated, real-time KPI workspace. Create
+an organization after signing in, then create KPI definitions and submit
+measurements. See `docs/phase-3-kpi-management.md` for the authorization model.
+
+The employee survey is implemented without paid server services. Its privacy
+model and limitations are documented in `docs/phase-6-survey-no-cost.md`.
+
+### Windows package-install recovery
+
+If npm reports `ENOTEMPTY` or `EPERM` while installing Firebase, close any
+terminal or development server using this folder, then run the following once
+in an elevated PowerShell from the repository root:
+
+```powershell
+Remove-Item -LiteralPath .\node_modules -Recurse -Force
+npm ci --ignore-scripts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The lockfile is the source of truth for the exact package versions. After a
+successful install, verify the project with `npm run build`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Sample organization data
 
-## Learn More
+The synthetic medium-business CSV dataset is supplied separately in
+`sample-data-downloads/KPI_Sample_Data_Medium_Businesses_2026`, outside the
+website's `public` folder. It contains 20 files: four demo organizations across
+five periods (February, April, June, August and October 2026), with 22 KPI
+measurements per file. Import one organization's February file first, then the
+other four months to build its five-period trend. Money values use KES. All
+figures and organization profiles are synthetic and are not real business data.
 
-To learn more about Next.js, take a look at the following resources:
+The sample profiles assume 51–250 staff and KES 5–100 million annualized
+turnover, a published CBK statistical reference for medium enterprises. This is
+a demo-data design assumption, not a certification of any real business.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Existing KPIs recorded in USD (`$`) are displayed in KES using an editable
+USD-to-KES reporting rate. The default is the Central Bank of Kenya indicative
+rate of 130.14 KES per USD, published 27 November 2026. This is display-only:
+the application keeps original stored amounts and uses the original unit for
+scoring. New KES KPIs are stored in KES. CSV dashboard exports include converted
+KES values, original unit and the applied rate for USD measures. The app does
+not expose sample-data downloads on the public website.

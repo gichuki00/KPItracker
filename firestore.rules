@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memberPath(organizationId) {
+      return /databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid);
+    }
+    function isActiveMember(organizationId) {
+      return signedIn() && exists(memberPath(organizationId)) && get(memberPath(organizationId)).data.active == true;
+    }
+    function roleIs(organizationId, allowedRoles) {
+      return isActiveMember(organizationId) && get(memberPath(organizationId)).data.role in allowedRoles;
+    }
+    function isOrganizationAdmin(organizationId) { return roleIs(organizationId, ['org_admin']); }
+    function authEmail() { return signedIn() ? request.auth.token.email : null; }
+    function invitationPath(organizationId, invitationId) {
+      return /databases/$(database)/documents/organizations/$(organizationId)/invitations/$(invitationId);
+    }
+    function validOrganization() {
+      return request.resource.data.keys().hasOnly(['name', 'timezone', 'createdBy', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.timezone is string;
+    }
+    function validMembership(userId) {
+      return request.resource.data.keys().hasOnly(['userId', 'email', 'displayName', 'role', 'active', 'createdBy', 'invitationId', 'createdAt', 'updatedAt'])
+        && request.resource.data.userId == userId
+        && request.resource.data.role in ['employee', 'manager', 'hr_admin', 'org_admin', 'viewer']
+        && request.resource.data.active is bool
+        && request.resource.data.createdBy is string
+        && (request.resource.data.invitationId == null || request.resource.data.invitationId is string);
+    }
+    function validInvitation() {
+      return request.resource.data.keys().hasOnly(['email', 'role', 'active', 'createdBy', 'createdAt'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 3 && request.resource.data.email.size() <= 320
+        && request.resource.data.role in ['employee', 'manager', 'hr_admin', 'viewer']
+        && request.resource.data.active == true
+        && request.resource.data.createdBy == request.auth.uid;
+    }
+    function acceptsInvitation(organizationId, userId) {
+      return request.auth.uid == userId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.invitationId is string
+        && exists(invitationPath(organizationId, request.resource.data.invitationId))
+        && get(invitationPath(organizationId, request.resource.data.invitationId)).data.active == true
+        && get(invitationPath(organizationId, request.resource.data.invitationId)).data.email == authEmail()
+        && request.resource.data.email == authEmail()
+        && request.resource.data.role == get(invitationPath(organizationId, request.resource.data.invitationId)).data.role;
+    }
+    function validKpi() {
+      return request.resource.data.keys().hasOnly(['title', 'category', 'target', 'unit', 'lowerIsBetter', 'priority', 'frequency', 'description', 'ownerId', 'ownerName', 'active', 'createdBy', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+        && request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() <= 60
+        && request.resource.data.target is number && request.resource.data.target > 0
+        && request.resource.data.lowerIsBetter is bool && request.resource.data.active is bool
+        && request.resource.data.priority in ['low', 'medium', 'high']
+        && request.resource.data.frequency in ['daily', 'weekly', 'monthly', 'quarterly', 'yearly']
+        && (request.resource.data.unit == null || request.resource.data.unit in ['%', '$', 'KES', 'count', 'days', 'hours', 'score', 'ratio', 'years', 'km', 'pts'])
+        && (request.resource.data.description == null || (request.resource.data.description is string && request.resource.data.description.size() <= 300))
+        && (request.resource.data.ownerId == null || request.resource.data.ownerId is string)
+        && (request.resource.data.ownerName == null || request.resource.data.ownerName is string)
+        && request.resource.data.schemaVersion == 1;
+    }
+    function validEntry(kpiId) {
+      return request.resource.data.keys().hasOnly(['kpiId', 'value', 'targetAtEntry', 'measuredOn', 'notes', 'submittedBy', 'submittedAt', 'updatedAt', 'schemaVersion'])
+        && request.resource.data.kpiId == kpiId
+        && request.resource.data.value is number
+        && request.resource.data.targetAtEntry is number && request.resource.data.targetAtEntry > 0
+        && request.resource.data.measuredOn is string && request.resource.data.measuredOn.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (request.resource.data.notes == null || (request.resource.data.notes is string && request.resource.data.notes.size() <= 300))
+        && request.resource.data.schemaVersion == 1;
+    }
+    match /organizations/{organizationId} {
+      // A signed-in person can bootstrap a new organization only as its creator.
+      // Require the creator's admin membership to be part of the same atomic batch.
+      // This prevents orphan organization documents from being created.
+      allow create: if signedIn() && validOrganization() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.schemaVersion == 1
+        && existsAfter(/databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid));
+      allow read: if isActiveMember(organizationId);
+      allow update: if isOrganizationAdmin(organizationId) && validOrganization() && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+
+      match /members/{userId} {
+        allow read: if signedIn() && (request.auth.uid == userId || isOrganizationAdmin(organizationId));
+        // The initial workspace is created in one batch with its first admin membership.
+        allow create: if signedIn() && (
+          (request.auth.uid == userId && validMembership(userId) && request.resource.data.role == 'org_admin' && request.resource.data.invitationId == null && getAfter(/databases/$(database)/documents/organizations/$(organizationId)).data.createdBy == request.auth.uid)
+          || (validMembership(userId) && acceptsInvitation(organizationId, userId))
+          || (isOrganizationAdmin(organizationId) && validMembership(userId) && request.resource.data.invitationId == null)
+        );
+        allow update: if isOrganizationAdmin(organizationId) && validMembership(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if false;
+      }
+
+      match /invitations/{invitationId} {
+        allow create: if isOrganizationAdmin(organizationId) && validInvitation();
+        allow read: if isOrganizationAdmin(organizationId) || (signedIn() && resource.data.email == authEmail());
+        // An invitee may only remove an invitation while atomically accepting it.
+        allow delete: if isOrganizationAdmin(organizationId) || (
+          signedIn() && resource.data.email == authEmail()
+          && existsAfter(/databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/organizations/$(organizationId)/members/$(request.auth.uid)).data.invitationId == invitationId
+        );
+        allow update: if false;
+      }
+
+      match /kpis/{kpiId} {
+        allow read: if isActiveMember(organizationId);
+        allow create: if roleIs(organizationId, ['manager', 'hr_admin', 'org_admin']) && validKpi() && request.resource.data.createdBy == request.auth.uid;
+        allow update: if roleIs(organizationId, ['manager', 'hr_admin', 'org_admin']) && validKpi()
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.schemaVersion == resource.data.schemaVersion
+          && request.resource.data.updatedAt == request.time
+          && (request.resource.data.active == resource.data.active || isOrganizationAdmin(organizationId));
+        allow delete: if isOrganizationAdmin(organizationId);
+
+        match /entries/{entryId} {
+          allow read: if isActiveMember(organizationId);
+          allow create: if roleIs(organizationId, ['employee', 'manager', 'hr_admin', 'org_admin']) && validEntry(kpiId)
+            && request.resource.data.submittedBy == request.auth.uid
+            && get(/databases/$(database)/documents/organizations/$(organizationId)/kpis/$(kpiId)).data.active == true
+            && request.resource.data.targetAtEntry == get(/databases/$(database)/documents/organizations/$(organizationId)/kpis/$(kpiId)).data.target;
+          allow update, delete: if false;
+        }
+      }
+
+      // Survey writes and aggregates are handled only by the Render API using
+      // Firebase Admin credentials. Client apps cannot access either records.
+      match /surveyResponses/{responseId} { allow read, write: if false; }
+      match /surveySubmissionReceipts/{receiptId} { allow read, write: if false; }
+      match /surveySummaries/{summaryId} { allow read, write: if false; }
+      match /auditEvents/{eventId} { allow read, write: if false; }
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

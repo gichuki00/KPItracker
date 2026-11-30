@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <title>KPI Tracker mark</title>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="#102B3F"/>
+  <path d="M31 89V72a7 7 0 0 1 7-7h6a7 7 0 0 1 7 7v17" fill="#5FD1BB"/>
+  <path d="M58 89V54a7 7 0 0 1 7-7h6a7 7 0 0 1 7 7v35" fill="#5FD1BB"/>
+  <path d="M85 89V39a7 7 0 0 1 7-7h6a7 7 0 0 1 7 7v50" fill="#5FD1BB"/>
+  <path d="M27 99h76" stroke="#F6F8FA" stroke-width="6" stroke-linecap="round"/>
+  <path d="m29 54 19-13 18 8 28-22" stroke="#F6C76B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="94" cy="27" r="7" fill="#F6C76B" stroke="#102B3F" stroke-width="4"/>
+</svg>

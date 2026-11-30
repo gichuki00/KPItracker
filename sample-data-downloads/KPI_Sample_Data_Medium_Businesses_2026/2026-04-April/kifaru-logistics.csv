@@ -1,0 +1,23 @@
+title,category,value,target,date,unit,lowerIsBetter,frequency,priority,description
+Monthly revenue,Finance,4901000,5800000,2026-04-30,KES,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Operating margin,Finance,16.72,18,2026-04-30,%,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Operating cash flow,Finance,704800,800000,2026-04-30,KES,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Budget variance,Finance,5.18,5,2026-04-30,%,yes,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Customer satisfaction,Customer Service,81.63,90,2026-04-30,%,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Customer retention,Customer Service,75.59,88,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+On-time delivery,Operations,88.16,95,2026-04-30,%,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+First-contact resolution,Customer Service,71.6,80,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Complaint resolution time,Customer Service,28.34,24,2026-04-30,hours,yes,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Employee engagement,People,72.88,80,2026-04-30,score,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Employee attrition,People,11.59,10,2026-04-30,%,yes,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Absenteeism,People,3.68,3,2026-04-30,days,yes,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Training completion,People,80.91,90,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Units processed per employee,Operations,103.0,120,2026-04-30,count,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Process defect rate,Operations,3.19,3,2026-04-30,%,yes,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Incident resolution time,Operations,22.42,20,2026-04-30,hours,yes,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+System uptime,Technology,87.52,99,2026-04-30,%,no,monthly,high,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Inventory accuracy,Operations,90.94,98,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Project milestone completion,Projects,81.9,90,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Lead conversion,Sales,10.22,12,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Sales growth,Sales,7.49,8,2026-04-30,%,no,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.
+Energy consumed per unit,Operations,12.0,10,2026-04-30,count,yes,monthly,medium,Synthetic medium-scale demo profile for kifaru logistics (120 assumed employees); not real organization data.

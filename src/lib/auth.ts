@@ -1,44 +1,17 @@
-'use client';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as firebaseSignOut, type User } from 'firebase/auth'
+import { getFirebaseServices } from './firebase'
 
-import { User } from '@/types';
+const googleProvider = new GoogleAuthProvider()
+googleProvider.setCustomParameters({ prompt: 'select_account' })
 
-const SESSION_KEY = 'kpi_session';
+export function observeAuth(callback: (user: User | null) => void): () => void {
+  return onAuthStateChanged(getFirebaseServices().auth, callback)
+}
 
-export const auth = {
-  login(username: string, password: string): User | null {
-    // For client-side, we'll use a simple approach
-    // In production, this should call an API endpoint
-    const users: User[] = [
-      { id: '1', username: 'admin', role: 'admin' },
-      { id: '2', username: 'user', role: 'user' },
-    ];
-    
-    const user = users.find(u => u.username === username);
-    
-    // Simple password check (in production, use proper authentication)
-    if (user && password === 'password') {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-      return user;
-    }
-    return null;
-  },
+export async function signInWithGoogle(): Promise<void> {
+  await signInWithPopup(getFirebaseServices().auth, googleProvider)
+}
 
-  logout(): void {
-    localStorage.removeItem(SESSION_KEY);
-  },
-
-  getCurrentUser(): User | null {
-    if (typeof window === 'undefined') return null;
-    const session = localStorage.getItem(SESSION_KEY);
-    return session ? JSON.parse(session) : null;
-  },
-
-  isAuthenticated(): boolean {
-    return this.getCurrentUser() !== null;
-  },
-
-  isAdmin(): boolean {
-    const user = this.getCurrentUser();
-    return user?.role === 'admin';
-  },
-};
+export async function signOut(): Promise<void> {
+  await firebaseSignOut(getFirebaseServices().auth)
+}

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: office-kpi-tracker-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: FIREBASE_PROJECT_ID
+        value: office-kpi-tracker
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: API_ALLOWED_ORIGINS
+        sync: false
